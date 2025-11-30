@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>블럭 매치 - 릴랙스</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            height: 100dvh;
+            background-color: #f1f5f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #app-container {
+            width: 100%;
+            height: 100%;
+            max-width: 430px;
+            display: flex;
+            flex-direction: column;
+            background-color: #f1f5f9;
+            position: relative;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        /* --- 헤더 --- */
+        header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            padding: 0 24px;
+            z-index: 50;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+        }
+        header > * { pointer-events: auto; }
+
+        /* 레벨 배지 */
+        .level-badge {
+            background: white;
+            padding: 6px 14px;
+            border-radius: 16px;
+            font-weight: 800;
+            color: #475569;
+            font-size: 1rem;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .level-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        /* 리셋 버튼 */
+        .icon-btn {
+            background: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            transition: transform 0.1s;
+        }
+        .icon-btn:active { transform: scale(0.9); }
+
+        /* --- 게임 영역 --- */
+        #game-stream {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 150%; 
+            display: flex;
+            flex-direction: column;
+            transform: translateY(-33.333%); 
+            transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+
+        .board-section {
+            width: 100%;
+            height: 33.333%; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            position: relative;
+            flex-shrink: 0;
+            padding-bottom: 20px;
+        }
+        
+        .board-section[data-role="target"] {
+            justify-content: flex-end;
+            padding-bottom: 25px; 
+        }
+        .board-section[data-role="source"] {
+            justify-content: flex-start;
+            padding-top: 25px;
+        }
+
+        .soft-card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+            padding: 16px;
+            width: 260px; 
+            height: 260px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: transform 0.3s;
+        }
+
+        .arrow-separator {
+            position: absolute;
+            bottom: -16px; 
+            left: 50%;
+            transform: translateX(-50%);
+            color: #cbd5e1;
+            font-size: 18px; 
+            z-index: 5;
+            animation: bounceArrow 1.5s infinite;
+        }
+
+        @keyframes bounceArrow {
+            0%, 100% { transform: translateX(-50%) translateY(0); opacity: 0.6; }
+            50% { transform: translateX(-50%) translateY(-6px); opacity: 1; }
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 4px;
+            width: 100%;
+            height: 100%;
+        }
+
+        .cell {
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+            position: relative;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .cell.touched { transform: scale(0.9); }
+
+        .board-section[data-role="target"] .cell.empty {
+            background-color: #f1f5f9;
+            border: 1px solid #e2e8f0;
+        }
+        .board-section[data-role="target"] .cell.target-area {
+            background-color: #94a3b8; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.15);
+            border: none;
+        }
+
+        .board-section[data-role="source"] .cell.empty {
+            background-color: #f8fafc;
+            border: 1px dashed #cbd5e1;
+        }
+
+        .cell.filled {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+            border: none;
+            z-index: 10;
+            cursor: grab;
+        }
+        
+        .cell.preview {
+            background-color: rgba(96, 165, 250, 0.3) !important;
+            box-shadow: inset 0 0 0 2px #60a5fa;
+            z-index: 20;
+            border-radius: 6px;
+        }
+
+        .dragging {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0.95;
+            transform: scale(0.85);
+            filter: drop-shadow(0 20px 30px rgba(0,0,0,0.2));
+            transition: none;
+        }
+
+        .rotating-clone {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            transform-origin: center center;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: grid;
+            gap: 4px; 
+        }
+        
+        .flying-piece {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            transition: top 0.3s cubic-bezier(0.25, 1, 0.5, 1), left 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+            display: grid;
+            gap: 4px; 
+        }
+        
+        .block-cell {
+            width: 100%;
+            height: 100%;
+            border-radius: 6px;
+        }
+
+        .new-block-anim {
+            animation: newBlockPop 0.5s ease-out forwards;
+            position: relative;
+        }
+        .new-block-anim::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 6px;
+            box-shadow: 0 0 15px rgba(253, 224, 71, 0.8);
+            animation: fadeOut 1s forwards;
+        }
+        @keyframes fadeOut { to { opacity: 0; } }
+        @keyframes newBlockPop {
+            0% { transform: scale(0); opacity: 0; }
+            60% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+        
+        @keyframes successPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); filter: brightness(1.2); }
+            100% { transform: scale(1); }
+        }
+        .success-anim {
+            animation: successPulse 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 30;
+        }
+
+        .float-text {
+            position: absolute;
+            color: #ef4444;
+            font-weight: 900;
+            font-size: 1.2rem;
+            pointer-events: none;
+            z-index: 100;
+            text-shadow: 0 2px 0 rgba(255,255,255,1), 0 0 5px rgba(255,255,255,0.5);
+            white-space: nowrap;
+            transform: translate(-50%, -50%);
+            animation: popText 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popText {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            50% { transform: translate(-50%, -50%) scale(1.3); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+        
+        #level-clear-msg {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(255,255,255,0.95);
+            padding: 20px 40px;
+            border-radius: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            z-index: 100;
+            text-align: center;
+            pointer-events: none;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #level-clear-msg.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <header>
+            <div class="level-badge">
+                <span class="level-label">Level</span>
+                <span id="level-val">1</span>
+            </div>
+            
+            <button class="icon-btn" onclick="resetGame()">
+                <i class="fas fa-arrow-rotate-right text-sm"></i>
+            </button>
+        </header>
+
+        <div id="game-stream">
+            <!-- JS 동적 생성 -->
+        </div>
+        
+        <div id="level-clear-msg">
+            <h2 class="text-2xl font-bold text-slate-800">Clear!</h2>
+            <p class="text-slate-500 text-sm">Next Stage</p>
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 6;
+        let currentLevel = 1;
+        let isAnimating = false;
+        let globalPieceIdCounter = 0;
+
+        const COLORS = [
+            'bg-red-600', 'bg-blue-600', 'bg-yellow-400', 'bg-green-600', 
+            'bg-purple-600', 'bg-orange-500', 'bg-cyan-400', 'bg-pink-500', 
+            'bg-teal-700', 'bg-slate-600', 'bg-lime-500', 'bg-indigo-500', 
+            'bg-fuchsia-700'
+        ];
+
+        const SHAPES = [
+            { coords: [[0,0]], type: 'size1' },
+            { coords: [[0,0], [0,1]], type: 'size2' }, 
+            { coords: [[0,0], [0,1], [0,2]], type: 'size3' }, 
+            { coords: [[0,0], [0,1], [1,0]], type: 'size3' }, 
+            { coords: [[0,0], [0,1], [0,2], [0,3]], type: 'size4' }, 
+            { coords: [[0,0], [0,1], [1,0], [1,1]], type: 'size4' }, 
+            { coords: [[0,0], [0,1], [0,2], [1,1]], type: 'size4' }, 
+            { coords: [[0,0], [1,0], [2,0], [2,1]], type: 'size4' }, 
+            { coords: [[0,0], [1,0], [1,1], [2,1]], type: 'size4' },
+            { coords: [[0,0], [0,1], [0,2], [0,3], [0,4]], type: 'size5' }, 
+            { coords: [[0,0], [0,1], [1,0], [2,0], [2,1]], type: 'size5' }, 
+            { coords: [[0,0], [0,1], [1,1], [2,1], [2,2]], type: 'size5' }, 
+            { coords: [[0,0], [1,0], [1,1], [1,2], [0,2]], type: 'size5' }, 
+            { coords: [[0,0], [1,0], [1,1], [2,1], [2,2]], type: 'size5' }, 
+            { coords: [[0,0], [0,1], [0,2], [1,1], [2,1]], type: 'size5' }, 
+            { coords: [[0,0], [1,0], [2,0], [3,0], [3,1]], type: 'size5' }, 
+            { coords: [[0,0], [0,1], [1,0], [1,1], [0,2]], type: 'size5' }, 
+        ];
+
+        let topBoardData = null;
+        let bottomBoardData = null;
+        
+        let draggingPiece = null;
+        let dragElement = null;
+        let dragOffset = { x: 0, y: 0 };
+        const DRAG_Y_OFFSET = -80;
+        
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+        let isDragMove = false;
+        
+        let isDragStarted = false; 
+        let pendingPieceData = null;
+
+        const streamEl = document.getElementById('game-stream');
+        const levelValEl = document.getElementById('level-val');
+        const msgEl = document.getElementById('level-clear-msg');
+
+        function initGame() {
+            currentLevel = 1;
+            globalPieceIdCounter = 0; 
+            levelValEl.textContent = currentLevel;
+            
+            // Level 1: 2칸짜리(size 2) 1개로 시작
+            const pieceSet = generatePuzzlePieces(1, 2);
+            
+            topBoardData = createBoardFromPieces(pieceSet, 'target');
+            bottomBoardData = createBoardFromPieces(pieceSet, 'source-scattered');
+
+            renderInitialState();
+        }
+
+        function resetGame() {
+            initGame();
+        }
+
+        function createRandomPiece(targetSize, preferredColor = null) {
+            let availableShapes = SHAPES;
+            if (targetSize) {
+                const typeStr = targetSize >= 5 ? 'size5' : `size${targetSize}`;
+                availableShapes = SHAPES.filter(s => s.type === typeStr);
+                if(availableShapes.length === 0) availableShapes = SHAPES;
+            }
+
+            const shapeData = availableShapes[Math.floor(Math.random() * availableShapes.length)];
+            let coords = JSON.parse(JSON.stringify(shapeData.coords));
+            
+            const rot = Math.floor(Math.random() * 4);
+            for(let i=0; i<rot; i++) coords = rotateCoords(coords);
+            
+            let color = preferredColor;
+            if (!color) {
+                color = COLORS[Math.floor(Math.random() * COLORS.length)];
+            }
+            
+            return {
+                id: `gp-${globalPieceIdCounter++}`, 
+                shape: coords,
+                color: color,
+                targetPos: null
+            };
+        }
+
+        function normalizeShape(shape) {
+            const minR = Math.min(...shape.map(p => p[0]));
+            const minC = Math.min(...shape.map(p => p[1]));
+            const zeroed = shape.map(p => [p[0]-minR, p[1]-minC]);
+            zeroed.sort((a,b) => a[0] - b[0] || a[1] - b[1]);
+            return JSON.stringify(zeroed);
+        }
+
+        function createDistinctRandomPiece(existingPieces, targetSize) {
+            let attempts = 0;
+            let bestPiece = null;
+            
+            const usedColors = new Set(existingPieces.map(ep => ep.color));
+            const availableColors = COLORS.filter(c => !usedColors.has(c));
+            
+            while(attempts < 100) {
+                attempts++;
+                
+                let pickColor = null;
+                if(availableColors.length > 0) {
+                    pickColor = availableColors[Math.floor(Math.random() * availableColors.length)];
+                } else {
+                    pickColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+                }
+
+                const p = createRandomPiece(targetSize, pickColor);
+                const pKey = normalizeShape(p.shape);
+                
+                const isDuplicate = existingPieces.some(ep => {
+                    const epKey = normalizeShape(ep.shape);
+                    return epKey === pKey && ep.color === p.color;
+                });
+                
+                if (!isDuplicate) {
+                    return p;
+                }
+                bestPiece = p; 
+            }
+            
+            const fallback = bestPiece || createRandomPiece(targetSize);
+            fallback.id = `gp-${globalPieceIdCounter++}`;
+            return fallback;
+        }
+
+        function generatePuzzlePieces(count, pieceSize) {
+            let pieces = [];
+            let tempBoard = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+            let attempts = 0;
+            let created = 0;
+
+            while(created < count && attempts < 500) {
+                attempts++;
+                const newPiece = createDistinctRandomPiece(pieces, pieceSize);
+                
+                const h = Math.max(...newPiece.shape.map(p => p[0])) + 1;
+                const w = Math.max(...newPiece.shape.map(p => p[1])) + 1;
+
+                let validPositions = [];
+                for(let r=0; r<=GRID_SIZE-h; r++) {
+                    for(let c=0; c<=GRID_SIZE-w; c++) {
+                        let ok = true;
+                        for(let [dr, dc] of newPiece.shape) {
+                            if(tempBoard[r+dr][c+dc] !== 0) { ok = false; break; }
+                        }
+                        
+                        if(ok && created > 0) {
+                            let connected = false;
+                            for(let [dr, dc] of newPiece.shape) {
+                                const neighbors = [[0,1],[0,-1],[1,0],[-1,0]];
+                                for(let [nr, nc] of neighbors) {
+                                    const tr = r + dr + nr;
+                                    const tc = c + dc + nc;
+                                    if(tr>=0 && tr<GRID_SIZE && tc>=0 && tc<GRID_SIZE && tempBoard[tr][tc] === 1) {
+                                        connected = true; break;
+                                    }
+                                }
+                                if(connected) break;
+                            }
+                            if(!connected) ok = false;
+                        }
+                        
+                        if(ok) validPositions.push({r, c});
+                    }
+                }
+
+                if(validPositions.length > 0) {
+                    const pos = validPositions[Math.floor(Math.random() * validPositions.length)];
+                    newPiece.targetPos = pos;
+                    pieces.push(newPiece);
+
+                    for(let [dr, dc] of newPiece.shape) {
+                        tempBoard[pos.r + dr][pos.c + dc] = 1;
+                    }
+                    created++;
+                }
+            }
+            return pieces;
+        }
+
+        function generateConnectedTarget(pieces) {
+            for(let attempt=0; attempt<100; attempt++) {
+                let tempBoard = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+                let shuffled = [...pieces].sort(() => Math.random() - 0.5);
+                let placedPieces = [];
+                
+                let first = shuffled[0];
+                let h = Math.max(...first.shape.map(c=>c[0]))+1;
+                let w = Math.max(...first.shape.map(c=>c[1]))+1;
+                let fr = Math.floor((GRID_SIZE-h)/2);
+                let fc = Math.floor((GRID_SIZE-w)/2);
+                
+                placedPieces.push({ ...first, targetPos: {r: fr, c: fc} });
+                for(let [dr, dc] of first.shape) tempBoard[fr+dr][fc+dc] = 1;
+                
+                let success = true;
+                
+                for(let i=1; i<shuffled.length; i++) {
+                    let p = shuffled[i];
+                    let validPos = [];
+                    let ph = Math.max(...p.shape.map(c=>c[0]))+1;
+                    let pw = Math.max(...p.shape.map(c=>c[1]))+1;
+                    
+                    for(let r=0; r<=GRID_SIZE-ph; r++) {
+                        for(let c=0; c<=GRID_SIZE-pw; c++) {
+                            let ok = true;
+                            for(let [dr, dc] of p.shape) {
+                                if(tempBoard[r+dr][c+dc] !== 0) { ok = false; break; }
+                            }
+                            
+                            if(ok) {
+                                let connected = false;
+                                for(let [dr, dc] of p.shape) {
+                                    const neighbors = [[0,1],[0,-1],[1,0],[-1,0]];
+                                    for(let [nr, nc] of neighbors) {
+                                        const tr = r + dr + nr;
+                                        const tc = c + dc + nc;
+                                        if(tr>=0 && tr<GRID_SIZE && tc>=0 && tc<GRID_SIZE && tempBoard[tr][tc] === 1) {
+                                            connected = true; break;
+                                        }
+                                    }
+                                    if(connected) break;
+                                }
+                                if(!connected) ok = false;
+                            }
+                            
+                            if(ok) validPos.push({r, c});
+                        }
+                    }
+                    
+                    if(validPos.length > 0) {
+                        const pos = validPos[Math.floor(Math.random() * validPos.length)];
+                        placedPieces.push({ ...p, targetPos: pos });
+                        for(let [dr, dc] of p.shape) tempBoard[pos.r+dr][pos.c+dc] = 1;
+                    } else {
+                        success = false;
+                        break; 
+                    }
+                }
+                
+                if(success) {
+                    return createBoardFromPieces(placedPieces, 'target');
+                }
+            }
+            return createBoardFromPieces(pieces, 'target-scattered-fallback');
+        }
+
+        function createBoardFromPieces(pieces, type) {
+            let grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+            const deepPieces = JSON.parse(JSON.stringify(pieces));
+            
+            if (type === 'target') {
+                deepPieces.forEach(p => {
+                    p.shape.forEach(([dr, dc]) => {
+                        grid[p.targetPos.r + dr][p.targetPos.c + dc] = 1;
+                    });
+                });
+            } else if (type === 'target-scattered-fallback') {
+                let shuffled = deepPieces;
+                shuffled.forEach(p => {
+                    let placed = false;
+                    for(let r=0; r<GRID_SIZE && !placed; r++){
+                        for(let c=0; c<GRID_SIZE && !placed; c++){
+                            if(canPlace(grid, r, c, p.shape)) {
+                                p.shape.forEach(([dr, dc]) => {
+                                    grid[r+dr][c+dc] = 1;
+                                });
+                                p.targetPos = {r, c};
+                                placed = true;
+                            }
+                        }
+                    }
+                });
+            } else if (type === 'source-scattered') {
+                let shuffled = deepPieces.sort(() => Math.random() - 0.5);
+                shuffled.forEach(p => {
+                    let rotCount = 0;
+                    if (currentLevel >= 3) {
+                        rotCount = Math.floor(Math.random() * 4);
+                    } else if (currentLevel === 2) {
+                        if (Math.random() > 0.5) {
+                            rotCount = Math.floor(Math.random() * 4);
+                        }
+                    }
+
+                    for(let k=0; k<rotCount; k++) {
+                        p.shape = rotateCoords(p.shape);
+                    }
+
+                    let placed = false;
+                    for(let r=0; r<GRID_SIZE && !placed; r++){
+                        for(let c=0; c<GRID_SIZE && !placed; c++){
+                            if(canPlace(grid, r, c, p.shape)) {
+                                p.shape.forEach(([dr, dc]) => {
+                                    grid[r+dr][c+dc] = { ...p };
+                                });
+                                placed = true;
+                            }
+                        }
+                    }
+                });
+            }
+            
+            return { grid: grid, pieces: deepPieces };
+        }
+
+        function renderInitialState() {
+            streamEl.innerHTML = '';
+            streamEl.style.transition = 'none';
+            streamEl.style.transform = 'translateY(-33.333%)';
+            
+            const incomingEl = createBoardSection('incoming', null); 
+            const topEl = createBoardSection('target', topBoardData.grid);
+            const btmEl = createBoardSection('source', bottomBoardData.grid);
+
+            const arrow = document.createElement('div');
+            arrow.className = 'arrow-separator';
+            arrow.innerHTML = '<i class="fas fa-chevron-up"></i>';
+            topEl.appendChild(arrow);
+            
+            streamEl.appendChild(incomingEl);
+            streamEl.appendChild(topEl);
+            streamEl.appendChild(btmEl);
+        }
+
+        function createBoardSection(role, gridData) {
+            const section = document.createElement('div');
+            section.className = 'board-section';
+            section.dataset.role = role;
+
+            const card = document.createElement('div');
+            card.className = 'soft-card';
+            
+            const gridDiv = document.createElement('div');
+            gridDiv.className = 'game-grid';
+            
+            if (gridData) {
+                renderCells(gridDiv, gridData, role);
+            }
+            
+            card.appendChild(gridDiv);
+            section.appendChild(card);
+            return section;
+        }
+
+        function renderCells(container, gridData, role) {
+            container.innerHTML = '';
+            for(let r=0; r<GRID_SIZE; r++){
+                for(let c=0; c<GRID_SIZE; c++){
+                    const cellData = gridData[r][c];
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    if(cellData === 0) cell.classList.add('empty');
+                    else if(cellData === 1) cell.classList.add('target-area');
+                    else if(typeof cellData === 'object') {
+                        cell.classList.add('filled', cellData.color);
+                        if(role === 'source' || role === 'target') {
+                            cell.onpointerdown = handlePointerDown;
+                        }
+                        if(cellData.isNew) {
+                            cell.classList.add('new-block-anim');
+                        }
+                    }
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        function extractPiecesFromGrid(grid) {
+            const piecesMap = new Map();
+            for(let r=0; r<GRID_SIZE; r++) {
+                for(let c=0; c<GRID_SIZE; c++) {
+                    const cell = grid[r][c];
+                    if(typeof cell === 'object') {
+                        if(!piecesMap.has(cell.id)) {
+                            // isNew 플래그 제거
+                            piecesMap.set(cell.id, {
+                                id: cell.id,
+                                color: cell.color,
+                                shape: cell.shape,
+                                targetPos: null 
+                            });
+                        }
+                    }
+                }
+            }
+            return Array.from(piecesMap.values());
+        }
+
+        function showNewBlockEffect(r, c) {
+            const sourceGrid = streamEl.children[2].querySelector('.game-grid');
+            if(!sourceGrid) return;
+
+            const cell = sourceGrid.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+            if(!cell) return;
+
+            const textEl = document.createElement('div');
+            textEl.className = 'float-text';
+            textEl.innerText = "New!";
+            
+            const rect = cell.getBoundingClientRect();
+            const appRect = document.getElementById('app-container').getBoundingClientRect();
+            
+            textEl.style.left = (rect.left - appRect.left + rect.width/2) + 'px';
+            textEl.style.top = (rect.top - appRect.top + rect.height/2) + 'px';
+            
+            document.getElementById('app-container').appendChild(textEl);
+            setTimeout(() => textEl.remove(), 800);
+        }
+
+        function advanceLevel() {
+            if(isAnimating) return;
+            isAnimating = true;
+            
+            msgEl.classList.add('show');
+            
+            let nextPieces = extractPiecesFromGrid(topBoardData.grid);
+            let newAddedPiece = null;
+            
+            if(nextPieces.length < 5) {
+                // 레벨업 로직:
+                // 현재 1개(Lv1) -> +2 = 3칸짜리 추가
+                // 현재 2개(Lv2) -> +2 = 4칸짜리 추가
+                // 현재 3개(Lv3) -> +2 = 5칸짜리 추가
+                // 그 이후: 5칸짜리 추가
+                const nextSize = Math.min(nextPieces.length + 2, 5); 
+                const newPiece = createDistinctRandomPiece(nextPieces, nextSize); 
+                newPiece.isNew = true; 
+                nextPieces.push(newPiece);
+                newAddedPiece = newPiece;
+            }
+
+            currentLevel++;
+            levelValEl.textContent = currentLevel;
+
+            // [수정됨] 타겟(미션) 생성 시 블록 회전 적용
+            const piecesForTarget = JSON.parse(JSON.stringify(nextPieces));
+            piecesForTarget.forEach(p => {
+                let rotCount = 0;
+                if (currentLevel >= 3) {
+                    rotCount = Math.floor(Math.random() * 4); 
+                } else if (currentLevel === 2) {
+                    if(Math.random() > 0.5) rotCount = Math.floor(Math.random() * 4);
+                }
+                
+                for(let k=0; k<rotCount; k++) {
+                    p.shape = rotateCoords(p.shape);
+                }
+            });
+
+            const nextTargetData = generateConnectedTarget(piecesForTarget);
+            
+            const incomingSection = streamEl.children[0];
+            const incomingGrid = incomingSection.querySelector('.game-grid');
+            renderCells(incomingGrid, nextTargetData.grid, 'target');
+            
+            streamEl.style.transition = 'transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1)';
+            streamEl.style.transform = 'translateY(0%)'; 
+            
+            setTimeout(() => {
+                const oldBottom = streamEl.children[2];
+                oldBottom.remove();
+                
+                const newTargetSection = streamEl.children[0];
+                newTargetSection.dataset.role = 'target'; 
+
+                const oldTargetSection = streamEl.children[1];
+                const arrow = oldTargetSection.querySelector('.arrow-separator');
+                if (arrow) newTargetSection.appendChild(arrow);
+                
+                oldTargetSection.dataset.role = 'source'; 
+                
+                let sourceGridData = JSON.parse(JSON.stringify(topBoardData.grid));
+                for(let r=0; r<GRID_SIZE; r++){
+                    for(let c=0; c<GRID_SIZE; c++){
+                        if(typeof sourceGridData[r][c] === 'object') {
+                            delete sourceGridData[r][c].isNew;
+                        }
+                    }
+                }
+
+                const newSourceGrid = streamEl.children[1].querySelector('.game-grid');
+                renderCells(newSourceGrid, sourceGridData, 'source');
+                
+                const newIncoming = createBoardSection('incoming', null);
+                streamEl.prepend(newIncoming);
+                streamEl.style.transition = 'none';
+                streamEl.style.transform = 'translateY(-33.333%)'; 
+                
+                topBoardData = nextTargetData;
+                
+                if (newAddedPiece) {
+                    setTimeout(() => {
+                        let placed = false;
+                        let placedR = 0, placedC = 0;
+                        
+                        const originalShape = JSON.parse(JSON.stringify(newAddedPiece.shape));
+                        
+                        for(let rot=0; rot<4; rot++) {
+                            if(rot > 0) newAddedPiece.shape = rotateCoords(newAddedPiece.shape);
+                            
+                            for(let r=0; r<GRID_SIZE && !placed; r++){
+                                for(let c=0; c<GRID_SIZE && !placed; c++){
+                                    if(canPlace(sourceGridData, r, c, newAddedPiece.shape)) {
+                                        newAddedPiece.shape.forEach(([dr, dc]) => {
+                                            sourceGridData[r+dr][c+dc] = { ...newAddedPiece };
+                                        });
+                                        placed = true;
+                                        placedR = r; 
+                                        placedC = c;
+                                    }
+                                }
+                            }
+                            if(placed) break;
+                        }
+                        
+                        if(!placed) {
+                            newAddedPiece.shape = originalShape;
+                            const scattered = createBoardFromPieces(nextPieces, 'source-scattered');
+                            sourceGridData = scattered.grid;
+                            
+                            for(let r=0; r<GRID_SIZE; r++){
+                                for(let c=0; c<GRID_SIZE; c++){
+                                    const cell = sourceGridData[r][c];
+                                    if(typeof cell === 'object' && cell.id === newAddedPiece.id) {
+                                        placedR = r; placedC = c;
+                                        placed = true;
+                                        break;
+                                    }
+                                }
+                                if(placed) break;
+                            }
+                        }
+                        
+                        if(placed) {
+                            showNewBlockEffect(placedR, placedC);
+                        }
+
+                        bottomBoardData = { grid: sourceGridData, pieces: nextPieces };
+                        const finalSourceGrid = streamEl.children[2].querySelector('.game-grid');
+                        renderCells(finalSourceGrid, sourceGridData, 'source');
+                        
+                        msgEl.classList.remove('show');
+                        isAnimating = false;
+                        
+                        // 1초 후 isNew 플래그 데이터에서 자동 삭제 (다른 인터랙션 시 튀는거 방지)
+                        setTimeout(() => {
+                            for(let r=0; r<GRID_SIZE; r++){
+                                for(let c=0; c<GRID_SIZE; c++){
+                                    const cell = bottomBoardData.grid[r][c];
+                                    if(typeof cell === 'object' && cell.isNew) {
+                                        delete cell.isNew;
+                                    }
+                                }
+                            }
+                        }, 1000);
+
+                    }, 500); 
+                } else {
+                    bottomBoardData = { grid: sourceGridData, pieces: nextPieces };
+                    msgEl.classList.remove('show');
+                    isAnimating = false;
+                }
+                
+            }, 800);
+        }
+
+        // --- 애니메이션: 타겟에서 소스로 블록 복귀 ---
+        function animateReturnPiece(piece, destR, destC) {
+            isAnimating = true;
+
+            const targetGrid = streamEl.children[1].querySelector('.game-grid');
+            const sourceGrid = streamEl.children[2].querySelector('.game-grid');
+            
+            if (!targetGrid || !sourceGrid) {
+                isAnimating = false;
+                return;
+            }
+
+            const rectStart = targetGrid.getBoundingClientRect();
+            const rectEnd = sourceGrid.getBoundingClientRect();
+            const cellSize = rectStart.width / GRID_SIZE;
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'flying-piece';
+            
+            // Grid template 설정
+            const rows = piece.shape.map(p => p[0]);
+            const cols = piece.shape.map(p => p[1]);
+            const h = Math.max(...rows) + 1;
+            const w = Math.max(...cols) + 1;
+            
+            wrapper.style.width = `${w * cellSize}px`;
+            wrapper.style.height = `${h * cellSize}px`;
+            wrapper.style.gridTemplateColumns = `repeat(${w}, 1fr)`;
+            wrapper.style.gridTemplateRows = `repeat(${h}, 1fr)`;
+
+            // 시작 위치
+            const startTop = rectStart.top + (piece.originR * cellSize);
+            const startLeft = rectStart.left + (piece.originC * cellSize);
+            
+            wrapper.style.top = `${startTop}px`;
+            wrapper.style.left = `${startLeft}px`;
+            
+            piece.shape.forEach(([r, c]) => {
+                const cell = document.createElement('div');
+                cell.className = `block-cell ${piece.color}`;
+                cell.style.gridRowStart = r + 1;
+                cell.style.gridColumnStart = c + 1;
+                wrapper.appendChild(cell);
+            });
+
+            document.body.appendChild(wrapper);
+
+            // 강제 리플로우 (애니메이션 시작 전 위치 적용)
+            void wrapper.offsetWidth;
+
+            // 도착 위치
+            const endTop = rectEnd.top + (destR * cellSize);
+            const endLeft = rectEnd.left + (destC * cellSize);
+
+            wrapper.style.top = `${endTop}px`;
+            wrapper.style.left = `${endLeft}px`;
+
+            // 애니메이션 종료 후 처리
+            setTimeout(() => {
+                wrapper.remove();
+                
+                renderCells(sourceGrid, bottomBoardData.grid, 'source');
+                
+                isAnimating = false;
+            }, 300); 
+        }
+
+        function rotateCoords(shape) {
+            const maxR = Math.max(...shape.map(p => p[0]));
+            const rotatedRaw = shape.map(([r, c]) => [c, maxR - r]);
+            const minR = Math.min(...rotatedRaw.map(p => p[0]));
+            const minC = Math.min(...rotatedRaw.map(p => p[1]));
+            return rotatedRaw.map(([r, c]) => [r - minR, c - minC]);
+        }
+
+        function canPlace(board, r, c, shape) {
+            for(let [dr, dc] of shape) {
+                const nr = r + dr;
+                const nc = c + dc;
+                if(nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) return false;
+                if(board[nr][nc] !== 0) return false; 
+            }
+            return true;
+        }
+
+        function tryRotatePieceOnBoard(pieceId, board, r, c) {
+            let targetPiece = null;
+            let minR = GRID_SIZE, minC = GRID_SIZE;
+            
+            for(let i=0; i<GRID_SIZE; i++){
+                for(let j=0; j<GRID_SIZE; j++){
+                    if(typeof board[i][j] === 'object' && board[i][j].id === pieceId) {
+                        if (!targetPiece) targetPiece = { ...board[i][j] }; 
+                        if(i < minR) minR = i;
+                        if(j < minC) minC = j;
+                        board[i][j] = 0; 
+                    }
+                }
+            }
+            
+            if(!targetPiece) return false;
+
+            const newShape = rotateCoords(targetPiece.shape);
+            
+            if(canPlace(board, minR, minC, newShape)) {
+                newShape.forEach(([dr, dc]) => {
+                    board[minR+dr][minC+dc] = { ...targetPiece, shape: newShape };
+                });
+                return true; 
+            } else {
+                const rows = targetPiece.shape.map(p => p[0]);
+                const cols = targetPiece.shape.map(p => p[1]);
+                const h = Math.max(...rows) + 1;
+                const w = Math.max(...cols) + 1;
+                const centerR = minR + Math.floor((h-1)/2);
+                const centerC = minC + Math.floor((w-1)/2);
+
+                const newRows = newShape.map(p => p[0]);
+                const newCols = newShape.map(p => p[1]);
+                const newH = Math.max(...newRows) + 1;
+                const newW = Math.max(...newCols) + 1;
+                
+                const targetR = centerR - Math.floor((newH-1)/2);
+                const targetC = centerC - Math.floor((newW-1)/2);
+
+                const best = findBestPlacement(board, targetR, targetC, { ...targetPiece, shape: newShape }, 'source');
+                
+                if (best) {
+                    newShape.forEach(([dr, dc]) => {
+                        board[best.r+dr][best.c+dc] = { ...targetPiece, shape: newShape };
+                    });
+                    return true;
+                }
+
+                targetPiece.shape.forEach(([dr, dc]) => {
+                    board[minR+dr][minC+dc] = targetPiece;
+                });
+                return false; 
+            }
+        }
+
+        function handlePointerDown(e) {
+            if(isAnimating) return;
+            e.preventDefault();
+            const target = e.currentTarget;
+            const r = parseInt(target.dataset.r);
+            const c = parseInt(target.dataset.c);
+            
+            const section = target.closest('.board-section');
+            const role = section.dataset.role;
+            const board = role === 'target' ? topBoardData.grid : bottomBoardData.grid;
+            
+            const cellData = board[r][c];
+            if(typeof cellData !== 'object') return;
+
+            // [수정됨] 상호작용 시작 시 해당 블록의 'isNew' 플래그를 영구 제거
+            // 이렇게 하면 블록을 들었다 놨을 때 다시 튀어오르는 애니메이션이 발생하지 않습니다.
+            if (cellData.isNew) {
+                const pid = cellData.id;
+                for(let i=0; i<GRID_SIZE; i++) {
+                    for(let j=0; j<GRID_SIZE; j++) {
+                        if(typeof board[i][j] === 'object' && board[i][j].id === pid) {
+                            delete board[i][j].isNew;
+                        }
+                    }
+                }
+                // 시각적으로 즉시 반영하기 위해 현재 그리드에서 애니메이션 클래스 제거
+                const gridEl = section.querySelector('.game-grid');
+                if(gridEl) {
+                    const animCells = gridEl.querySelectorAll('.new-block-anim');
+                    animCells.forEach(el => {
+                        // 현재 클릭한 블록의 셀인지 확인 (간략히 모든 애니메이션 제거해도 무방)
+                        const cr = parseInt(el.dataset.r);
+                        const cc = parseInt(el.dataset.c);
+                        if(board[cr][cc] && board[cr][cc].id === pid) {
+                            el.classList.remove('new-block-anim');
+                        }
+                    });
+                }
+            }
+
+            const x = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+            const y = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+            
+            pointerDownX = x;
+            pointerDownY = y;
+            isDragStarted = false; 
+
+            const pieceId = cellData.id;
+            let minR = GRID_SIZE, minC = GRID_SIZE;
+            
+            for(let i=0; i<GRID_SIZE; i++){
+                for(let j=0; j<GRID_SIZE; j++){
+                    const cd = board[i][j];
+                    if(typeof cd === 'object' && cd.id === pieceId) {
+                        if(i < minR) minR = i;
+                        if(j < minC) minC = j;
+                    }
+                }
+            }
+
+            let shapeCoords = [];
+            for(let i=0; i<GRID_SIZE; i++){
+                for(let j=0; j<GRID_SIZE; j++){
+                    const cd = board[i][j];
+                    if(typeof cd === 'object' && cd.id === pieceId) {
+                        shapeCoords.push([i - minR, j - minC]);
+                    }
+                }
+            }
+
+            pendingPieceData = {
+                id: pieceId,
+                color: cellData.color,
+                shape: shapeCoords,
+                originR: minR,
+                originC: minC,
+                originBoard: role 
+            };
+            
+            const gridEl = section.querySelector('.game-grid');
+            shapeCoords.forEach(([dr, dc]) => {
+                const cell = gridEl.querySelector(`.cell[data-r="${minR+dr}"][data-c="${minC+dc}"]`);
+                if(cell) cell.classList.add('touched');
+            });
+
+            window.addEventListener('pointermove', handlePointerMove);
+            window.addEventListener('pointerup', handlePointerUp);
+        }
+
+        function initDrag() {
+            isDragStarted = true;
+            const { originBoard, originR, originC, id } = pendingPieceData;
+            const board = originBoard === 'target' ? topBoardData.grid : bottomBoardData.grid;
+            
+            for(let i=0; i<GRID_SIZE; i++){
+                for(let j=0; j<GRID_SIZE; j++){
+                    const cd = board[i][j];
+                    if(typeof cd === 'object' && cd.id === id) {
+                        if(originBoard === 'target') board[i][j] = 1;
+                        else board[i][j] = 0;
+                    }
+                }
+            }
+            
+            const gridEl = streamEl.querySelector(`.board-section[data-role="${originBoard}"] .game-grid`);
+            renderCells(gridEl, board, originBoard);
+            
+            draggingPiece = pendingPieceData;
+            createDragElement(draggingPiece, pointerDownX, pointerDownY); 
+        }
+
+        function createDragElement(piece, x, y) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'dragging';
+            
+            const targetGrid = streamEl.children[1].querySelector('.game-grid');
+            const rect = targetGrid.getBoundingClientRect(); 
+            const cellSize = rect.width / GRID_SIZE;
+            
+            const rows = piece.shape.map(p => p[0]);
+            const cols = piece.shape.map(p => p[1]);
+            const h = Math.max(...rows) + 1;
+            const w = Math.max(...cols) + 1;
+            
+            wrapper.style.display = 'grid';
+            wrapper.style.gridTemplateColumns = `repeat(${w}, ${cellSize}px)`;
+            wrapper.style.gridTemplateRows = `repeat(${h}, ${cellSize}px)`;
+            wrapper.style.gap = '4px';
+
+            piece.shape.forEach(([r, c]) => {
+                const cell = document.createElement('div');
+                cell.className = `block-cell ${piece.color}`;
+                cell.style.gridRowStart = r + 1;
+                cell.style.gridColumnStart = c + 1;
+                wrapper.appendChild(cell);
+            });
+
+            document.body.appendChild(wrapper);
+            dragElement = wrapper;
+            
+            dragOffset.x = (w * cellSize) / 2;
+            dragOffset.y = (h * cellSize) / 2;
+            
+            updateDragPosition(x, y);
+        }
+
+        function animateRotatePiece(piece, sourceGridEl) {
+            isAnimating = true;
+            
+            const rect = sourceGridEl.getBoundingClientRect(); 
+            const cellSize = rect.width / GRID_SIZE;
+            
+            const rows = piece.shape.map(p => p[0]);
+            const cols = piece.shape.map(p => p[1]);
+            const h = Math.max(...rows) + 1;
+            const w = Math.max(...cols) + 1;
+            
+            const wrapper = document.createElement('div');
+            wrapper.className = 'rotating-clone';
+            wrapper.style.width = `${w * cellSize}px`;
+            wrapper.style.height = `${h * cellSize}px`;
+            wrapper.style.gridTemplateColumns = `repeat(${w}, 1fr)`;
+            wrapper.style.gridTemplateRows = `repeat(${h}, 1fr)`;
+            
+            const absoluteLeft = rect.left + (piece.originC * cellSize);
+            const absoluteTop = rect.top + (piece.originR * cellSize);
+            
+            wrapper.style.left = `${absoluteLeft}px`;
+            wrapper.style.top = `${absoluteTop}px`;
+            
+            piece.shape.forEach(([r, c]) => {
+                const cell = document.createElement('div');
+                cell.className = `block-cell ${piece.color}`;
+                cell.style.gridRowStart = r + 1;
+                cell.style.gridColumnStart = c + 1;
+                wrapper.appendChild(cell);
+            });
+            
+            document.body.appendChild(wrapper);
+            
+            const cells = sourceGridEl.querySelectorAll(`.cell.filled`);
+            cells.forEach(c => {
+                const r = parseInt(c.dataset.r);
+                const col = parseInt(c.dataset.c);
+                const cellData = bottomBoardData.grid[r][col];
+                if(cellData && typeof cellData === 'object' && cellData.id === piece.id) {
+                    c.style.opacity = '0';
+                }
+            });
+
+            void wrapper.offsetWidth; 
+            wrapper.style.transform = 'rotate(90deg)';
+            
+            setTimeout(() => {
+                const rotated = tryRotatePieceOnBoard(piece.id, bottomBoardData.grid, piece.originR, piece.originC);
+                wrapper.remove();
+                renderCells(sourceGridEl, bottomBoardData.grid, 'source');
+                isAnimating = false;
+            }, 200);
+        }
+
+        function handlePointerMove(e) {
+            const x = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+            const y = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+            
+            if (!isDragStarted) {
+                if (Math.hypot(x - pointerDownX, y - pointerDownY) > 5) {
+                    initDrag(); 
+                }
+            }
+
+            if (isDragStarted) {
+                updateDragPosition(x, y);
+                checkPreview(x, y);
+            }
+        }
+
+        function updateDragPosition(x, y) {
+            if(dragElement) {
+                dragElement.style.left = (x - dragOffset.x) + 'px';
+                dragElement.style.top = (y - dragOffset.y + DRAG_Y_OFFSET) + 'px';
+            }
+        }
+
+        function handlePointerUp(e) {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handlePointerUp);
+
+            if (!isDragStarted) {
+                document.querySelectorAll('.touched').forEach(el => el.classList.remove('touched'));
+                
+                if (pendingPieceData) {
+                    if (pendingPieceData.originBoard === 'source') {
+                        const sourceGrid = streamEl.children[2].querySelector('.game-grid');
+                        animateRotatePiece(pendingPieceData, sourceGrid);
+                    } else {
+                        const board = topBoardData.grid;
+                        const { id, originR, originC, shape } = pendingPieceData;
+                        
+                        shape.forEach(([dr, dc]) => board[originR+dr][originC+dc] = 1);
+                        
+                        let placedBack = false;
+                        let placedR = 0, placedC = 0;
+
+                        // 타겟에서 떼어진 블록을 소스로 보냄 (빈자리 찾기)
+                        for(let r=0; r<GRID_SIZE && !placedBack; r++){
+                            for(let c=0; c<GRID_SIZE && !placedBack; c++){
+                                if(canPlace(bottomBoardData.grid, r, c, shape)) {
+                                    shape.forEach(([dr, dc]) => {
+                                        bottomBoardData.grid[r+dr][c+dc] = {
+                                            id: pendingPieceData.id,
+                                            color: pendingPieceData.color,
+                                            shape: pendingPieceData.shape
+                                        };
+                                    });
+                                    placedBack = true;
+                                    placedR = r; placedC = c;
+                                }
+                            }
+                        }
+                        
+                        if(placedBack) {
+                            renderCells(streamEl.children[1].querySelector('.game-grid'), topBoardData.grid, 'target');
+                            animateReturnPiece(pendingPieceData, placedR, placedC);
+                        } else {
+                             // 소스도 꽉 찼으면 원래 타겟 위치로 복구
+                            shape.forEach(([dr, dc]) => board[originR+dr][originC+dc] = {
+                                id: pendingPieceData.id,
+                                color: pendingPieceData.color,
+                                shape: pendingPieceData.shape
+                            });
+                            renderCells(streamEl.children[1].querySelector('.game-grid'), topBoardData.grid, 'target');
+                        }
+                    }
+                }
+                pendingPieceData = null;
+                return;
+            }
+
+            const x = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : e.clientX;
+            const y = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientY : e.clientY;
+            
+            const visualY = y + DRAG_Y_OFFSET;
+            
+            const targetGrid = streamEl.children[1].querySelector('.game-grid');
+            const sourceGrid = streamEl.children[2].querySelector('.game-grid');
+            
+            const info = getBoardPos(x, visualY, targetGrid, 'target') || getBoardPos(x, visualY, sourceGrid, 'source');
+            
+            let success = false;
+            
+            if (info) {
+                const rows = draggingPiece.shape.map(p => p[0]);
+                const cols = draggingPiece.shape.map(p => p[1]);
+                const h = Math.max(...rows) + 1;
+                const w = Math.max(...cols) + 1;
+                const centerR = Math.floor((h - 1) / 2);
+                const centerC = Math.floor((w - 1) / 2);
+                
+                const best = findBestPlacement(
+                    info.type === 'target' ? topBoardData.grid : bottomBoardData.grid,
+                    info.r - centerR,
+                    info.c - centerC,
+                    draggingPiece,
+                    info.type
+                );
+
+                if (best) {
+                    const grid = info.type === 'target' ? topBoardData.grid : bottomBoardData.grid;
+                    draggingPiece.shape.forEach(([dr, dc]) => {
+                        grid[best.r+dr][best.c+dc] = { 
+                            id: draggingPiece.id,
+                            color: draggingPiece.color,
+                            shape: draggingPiece.shape 
+                        };
+                    });
+                    success = true;
+                }
+            }
+
+            if (!success) {
+                if (draggingPiece.originBoard === 'target') {
+                    // 타겟에서 드래그하다가 실패 -> 소스로 복귀
+                    let placedBack = false;
+                    let placedR = 0, placedC = 0;
+                    
+                    for(let r=0; r<GRID_SIZE && !placedBack; r++){
+                        for(let c=0; c<GRID_SIZE && !placedBack; c++){
+                            if(canPlace(bottomBoardData.grid, r, c, draggingPiece.shape)) {
+                                draggingPiece.shape.forEach(([dr, dc]) => {
+                                    bottomBoardData.grid[r+dr][c+dc] = {
+                                        id: draggingPiece.id,
+                                        color: draggingPiece.color,
+                                        shape: draggingPiece.shape
+                                    };
+                                });
+                                placedBack = true;
+                                placedR = r; placedC = c;
+                            }
+                        }
+                    }
+                    if(placedBack) {
+                        animateReturnPiece(draggingPiece, placedR, placedC);
+                    } else {
+                        // 복구
+                        draggingPiece.shape.forEach(([dr, dc]) => {
+                            topBoardData.grid[draggingPiece.originR + dr][draggingPiece.originC + dc] = {
+                                id: draggingPiece.id,
+                                color: draggingPiece.color,
+                                shape: draggingPiece.shape
+                            };
+                        });
+                    }
+                } else {
+                    draggingPiece.shape.forEach(([dr, dc]) => {
+                        bottomBoardData.grid[draggingPiece.originR + dr][draggingPiece.originC + dc] = {
+                            id: draggingPiece.id,
+                            color: draggingPiece.color,
+                            shape: draggingPiece.shape
+                        };
+                    });
+                }
+            }
+
+            // Capture state before nulling
+            const wasAnimating = isAnimating; 
+
+            if(dragElement) dragElement.remove();
+            dragElement = null;
+            draggingPiece = null;
+            pendingPieceData = null;
+            isDragStarted = false;
+            
+            document.querySelectorAll('.preview').forEach(el => el.classList.remove('preview'));
+
+            // Always update UI unless a specific animation is handling the transition
+            renderCells(targetGrid, topBoardData.grid, 'target');
+            if(!wasAnimating) {
+                renderCells(sourceGrid, bottomBoardData.grid, 'source');
+            }
+            
+            checkWin();
+        }
+
+        function getBoardPos(x, y, el, type) {
+            const rect = el.getBoundingClientRect();
+            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                const cellSize = rect.width / GRID_SIZE;
+                const c = Math.floor((x - rect.left) / cellSize);
+                const r = Math.floor((y - rect.top) / cellSize);
+                return { r, c, type };
+            }
+            return null;
+        }
+
+        function findBestPlacement(board, baseR, baseC, piece, type) {
+            const candidates = [];
+            for(let dr = -1; dr <= 1; dr++) {
+                for(let dc = -1; dc <= 1; dc++) {
+                    const r = baseR + dr;
+                    const c = baseC + dc;
+                    
+                    let possible = true;
+                    for(let [pr, pc] of piece.shape) {
+                        const nr = r + pr;
+                        const nc = c + pc;
+                        if(nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) { possible = false; break; }
+                        
+                        const cell = board[nr][nc];
+                        if(type === 'target') {
+                            if(cell !== 1) { possible = false; break; }
+                        } else {
+                            if(cell !== 0) { possible = false; break; }
+                        }
+                    }
+                    
+                    if(possible) {
+                        candidates.push({r, c, dist: Math.abs(dr)+Math.abs(dc)});
+                    }
+                }
+            }
+            if(candidates.length === 0) return null;
+            candidates.sort((a,b) => a.dist - b.dist);
+            return candidates[0];
+        }
+
+        function checkPreview(x, y) {
+            document.querySelectorAll('.preview').forEach(el => el.classList.remove('preview'));
+            
+            const visualY = y + DRAG_Y_OFFSET;
+            const targetGrid = streamEl.children[1].querySelector('.game-grid');
+            const sourceGrid = streamEl.children[2].querySelector('.game-grid');
+            
+            const info = getBoardPos(x, visualY, targetGrid, 'target') || getBoardPos(x, visualY, sourceGrid, 'source');
+            
+            if(info) {
+                const rows = draggingPiece.shape.map(p => p[0]);
+                const cols = draggingPiece.shape.map(p => p[1]);
+                const h = Math.max(...rows) + 1;
+                const w = Math.max(...cols) + 1;
+                const centerR = Math.floor((h - 1) / 2);
+                const centerC = Math.floor((w - 1) / 2);
+                
+                const best = findBestPlacement(
+                    info.type === 'target' ? topBoardData.grid : bottomBoardData.grid,
+                    info.r - centerR,
+                    info.c - centerC,
+                    draggingPiece,
+                    info.type
+                );
+
+                if(best) {
+                    const el = info.type === 'target' ? targetGrid : sourceGrid;
+                    draggingPiece.shape.forEach(([dr, dc]) => {
+                        const cell = el.querySelector(`.cell[data-r="${best.r+dr}"][data-c="${best.c+dc}"]`);
+                        if(cell) cell.classList.add('preview');
+                    });
+                }
+            }
+        }
+
+        function checkWin() {
+            let hasEmpty = false;
+            for(let r=0; r<GRID_SIZE; r++){
+                for(let c=0; c<GRID_SIZE; c++){
+                    if(topBoardData.grid[r][c] === 1) { hasEmpty = true; break; }
+                }
+            }
+
+            if(!hasEmpty) {
+                const targetGrid = streamEl.children[1].querySelector('.game-grid');
+                const filled = targetGrid.querySelectorAll('.filled');
+                filled.forEach(el => el.classList.add('success-anim'));
+                
+                setTimeout(() => {
+                    advanceLevel();
+                }, 600);
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
